@@ -4,97 +4,126 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Rescue Boat</title>
 <style>
-body{margin:0;overflow:hidden;font-family:Arial;background:#87ceeb}
-#hud{position:fixed;top:10px;left:10px;background:rgba(0,0,0,.55);color:#fff;padding:10px 14px;border-radius:12px;font-weight:bold;z-index:2}
-button{position:fixed;z-index:2;border:0;border-radius:50%;width:70px;height:70px;font-size:28px;background:rgba(255,255,255,.8)}
-#up{right:85px;bottom:95px}#left{right:165px;bottom:20px}#right{right:15px;bottom:20px}#down{right:85px;bottom:15px}
-#upgrade{right:15px;top:10px;width:auto;height:auto;border-radius:12px;font-size:16px;padding:12px;font-weight:bold}
+body{margin:0;overflow:hidden;font-family:Arial}
+#hud{position:fixed;top:10px;left:10px;background:rgba(0,30,60,.65);color:#fff;padding:10px 14px;border-radius:14px;font-weight:bold;z-index:2;line-height:1.5}
+#arrow{display:inline-block;font-size:22px}
+button{position:fixed;z-index:2;border:0;border-radius:50%;width:72px;height:72px;font-size:28px;background:rgba(255,255,255,.75);touch-action:none}
+#up{right:88px;bottom:100px}#left{right:170px;bottom:22px}#right{right:14px;bottom:22px}#down{right:88px;bottom:18px}
+#upgrade{right:12px;top:10px;width:auto;height:auto;border-radius:12px;font-size:15px;padding:12px;font-weight:bold;background:#ffd23f}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
-<div id="hud">💰 $0 &nbsp; 🛟 Rescued: 0<br>Drive into people to rescue them!</div>
-<button id="upgrade">Upgrade Speed $100</button>
+<div id="hud">💰 $0 &nbsp; 🛟 0<br><span id="arrow">⬆️</span> <span id="dist">Find someone!</span></div>
+<button id="upgrade">Upgrade $100</button>
 <button id="up">⬆️</button><button id="left">⬅️</button><button id="right">➡️</button><button id="down">⬇️</button>
 <script>
-let scene=new THREE.Scene();scene.background=new THREE.Color(0x87ceeb);scene.fog=new THREE.Fog(0x87ceeb,60,180);
-let camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
+let scene=new THREE.Scene();scene.background=new THREE.Color(0x8fd8ff);scene.fog=new THREE.Fog(0x8fd8ff,70,190);
+let camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,600);
 let renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);document.body.appendChild(renderer.domElement);
-scene.add(new THREE.AmbientLight(0xffffff,.8));
-let sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(30,50,20);scene.add(sun);
-let water=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshLambertMaterial({color:0x0077be}));
-water.rotation.x=-Math.PI/2;scene.add(water);
-// islands
-for(let i=0;i<14;i++){
- let isl=new THREE.Group();
- let sand=new THREE.Mesh(new THREE.CylinderGeometry(6,8,2,20),new THREE.MeshLambertMaterial({color:0xf2d38a}));isl.add(sand);
- let tree=new THREE.Mesh(new THREE.ConeGeometry(2.5,7,8),new THREE.MeshLambertMaterial({color:0x228b22}));tree.position.y=5;isl.add(tree);
- isl.position.set((Math.random()-.5)*260,0,(Math.random()-.5)*260);
- if(isl.position.length()<25)isl.position.x+=40;
- scene.add(isl);
-}
+scene.add(new THREE.AmbientLight(0xffffff,.75));
+let sun=new THREE.DirectionalLight(0xfff2cc,.9);sun.position.set(40,60,25);scene.add(sun);
+function mat(c){return new THREE.MeshLambertMaterial({color:c})}
+// wavy water
+let waterGeo=new THREE.PlaneGeometry(520,520,60,60);
+let water=new THREE.Mesh(waterGeo,mat(0x0096d6));water.rotation.x=-Math.PI/2;scene.add(water);
+// clouds
+for(let i=0;i<18;i++){let c=new THREE.Group();
+ for(let j=0;j<4;j++){let s=new THREE.Mesh(new THREE.SphereGeometry(3+Math.random()*3,12,12),mat(0xffffff));s.position.set(j*4-6,Math.random(),Math.random()*3);s.scale.y=.55;c.add(s);}
+ c.position.set((Math.random()-.5)*320,38+Math.random()*18,(Math.random()-.5)*320);scene.add(c);}
+// islands with palms
+for(let i=0;i<16;i++){let isl=new THREE.Group();
+ let sand=new THREE.Mesh(new THREE.CylinderGeometry(7,10,2.4,20),mat(0xf2d38a));isl.add(sand);
+ let grass=new THREE.Mesh(new THREE.CylinderGeometry(5.5,7,1.2,20),mat(0x3cb54a));grass.position.y=1.2;isl.add(grass);
+ for(let j=0;j<3;j++){let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,6,8),mat(0x8b5a2b));
+  trunk.position.set((Math.random()-.5)*6,4.5,(Math.random()-.5)*6);trunk.rotation.z=.25;isl.add(trunk);
+  let leaves=new THREE.Mesh(new THREE.ConeGeometry(2.6,1.6,8),mat(0x1e9e4a));leaves.position.copy(trunk.position);leaves.position.y+=3.4;leaves.position.x+=.7;isl.add(leaves);}
+ isl.position.set((Math.random()-.5)*300,0,(Math.random()-.5)*300);
+ if(isl.position.length()<35)isl.position.x+=55;
+ scene.add(isl);}
 // boat
 let boat=new THREE.Group();
-let hull=new THREE.Mesh(new THREE.BoxGeometry(3,1.2,7),new THREE.MeshLambertMaterial({color:0xff3333}));hull.position.y=.7;boat.add(hull);
-let nose=new THREE.Mesh(new THREE.ConeGeometry(1.5,3,4),new THREE.MeshLambertMaterial({color:0xff3333}));
-nose.rotation.x=Math.PI/2;nose.rotation.y=Math.PI/4;nose.position.set(0,.7,4.8);boat.add(nose);
-let cabin=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.6,2.4),new THREE.MeshLambertMaterial({color:0xffffff}));cabin.position.set(0,2,-.5);boat.add(cabin);
-let stripe=new THREE.Mesh(new THREE.BoxGeometry(3.1,.4,7.1),new THREE.MeshLambertMaterial({color:0xffffff}));stripe.position.y=1.25;boat.add(stripe);
+let hull=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.3,7.5),mat(0xe63946));hull.position.y=.75;boat.add(hull);
+let nose=new THREE.Mesh(new THREE.CylinderGeometry(.01,1.6,3.4,4),mat(0xe63946));
+nose.rotation.x=Math.PI/2;nose.rotation.y=Math.PI/4;nose.scale.y=1;nose.position.set(0,.75,5.2);boat.add(nose);
+let deck=new THREE.Mesh(new THREE.BoxGeometry(2.9,.25,8.6),mat(0xffffff));deck.position.set(0,1.45,.6);boat.add(deck);
+let cabin=new THREE.Mesh(new THREE.BoxGeometry(2.3,1.7,2.6),mat(0xffffff));cabin.position.set(0,2.4,-.6);boat.add(cabin);
+let windows=new THREE.Mesh(new THREE.BoxGeometry(2.36,.8,2.2),mat(0x123a5c));windows.position.set(0,2.75,-.6);boat.add(windows);
+let roof=new THREE.Mesh(new THREE.BoxGeometry(2.6,.25,3),mat(0xe63946));roof.position.set(0,3.4,-.6);boat.add(roof);
+let mast=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,2.4,8),mat(0x333333));mast.position.set(0,4.5,-.6);boat.add(mast);
+let light=new THREE.Mesh(new THREE.SphereGeometry(.28,12,12),mat(0xffd23f));light.position.set(0,5.8,-.6);boat.add(light);
+[-1.25,1.25].forEach(x=>{let motor=new THREE.Mesh(new THREE.BoxGeometry(.8,1.3,.7),mat(0x222222));motor.position.set(x,.8,-4.1);boat.add(motor);});
 scene.add(boat);
-// people to rescue
+// wake foam
+let wake=[];
+for(let i=0;i<40;i++){let f=new THREE.Mesh(new THREE.CircleGeometry(.7,12),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0}));
+ f.rotation.x=-Math.PI/2;f.position.y=.08;scene.add(f);wake.push({m:f,life:0});}
+let wakeTimer=0;
+// people
 let people=[];
 function spawnPerson(p){
- if(!p){
-  p=new THREE.Group();
-  let head=new THREE.Mesh(new THREE.SphereGeometry(.55,16,16),new THREE.MeshLambertMaterial({color:0xffcc99}));head.position.y=1;p.add(head);
-  let ring=new THREE.Mesh(new THREE.TorusGeometry(.9,.3,10,20),new THREE.MeshLambertMaterial({color:0xff8800}));
-  ring.rotation.x=Math.PI/2;ring.position.y=.35;p.add(ring);
-  scene.add(p);people.push(p);
- }
- p.position.set((Math.random()-.5)*220,0,(Math.random()-.5)*220);
- if(p.position.length()<20)p.position.x+=35;
+ if(!p){p=new THREE.Group();
+  let head=new THREE.Mesh(new THREE.SphereGeometry(.55,16,16),mat(0xffcc99));head.position.y=1.15;p.add(head);
+  let hair=new THREE.Mesh(new THREE.SphereGeometry(.57,16,8,0,Math.PI*2,0,1.4),mat(0x5a3317));hair.position.y=1.22;p.add(hair);
+  let ring=new THREE.Mesh(new THREE.TorusGeometry(.95,.32,10,22),mat(0xff7b00));ring.rotation.x=Math.PI/2;ring.position.y=.4;p.add(ring);
+  [-1,1].forEach(s=>{let arm=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,1.3,8),mat(0xffcc99));
+   arm.position.set(s*.75,1.35,0);arm.rotation.z=s*-.7;arm.name='arm'+s;p.add(arm);});
+  scene.add(p);people.push(p);}
+ p.position.set((Math.random()-.5)*230,0,(Math.random()-.5)*230);
+ if(p.position.length()<25)p.position.x+=40;
 }
 for(let i=0;i<8;i++)spawnPerson();
-// controls
-let keys={},money=0,rescued=0,speed=.45,angle=0,vel=0;
+let keys={},money=0,rescued=0,maxSpeed=.55,angle=0,vel=0,steer=0;
 addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-function hold(id,key){
- let el=document.getElementById(id);
- el.ontouchstart=e=>{e.preventDefault();keys[key]=true};
- el.ontouchend=()=>keys[key]=false;
- el.onmousedown=()=>keys[key]=true;el.onmouseup=()=>keys[key]=false;
-}
+function hold(id,key){let el=document.getElementById(id);
+ el.ontouchstart=e=>{e.preventDefault();keys[key]=true};el.ontouchend=()=>keys[key]=false;
+ el.onmousedown=()=>keys[key]=true;el.onmouseup=()=>keys[key]=false;}
 hold('up','w');hold('down','s');hold('left','a');hold('right','d');
-let hud=document.getElementById('hud');
-function updateHUD(){hud.innerHTML='💰 $'+money+' &nbsp; 🛟 Rescued: '+rescued+'<br>Drive into people to rescue them!';}
+let hud=document.getElementById('hud'),arrowEl=document.getElementById('arrow'),distEl=document.getElementById('dist');
+function updateHUD(){hud.firstChild.textContent='💰 $'+money+' \u00a0 🛟 '+rescued;}
 document.getElementById('upgrade').onclick=()=>{
- if(money>=100){money-=100;speed+=.18;updateHUD();alert('Speed upgraded! 🚤');}
- else alert('You need $100. Rescue more people!');
-};
+ if(money>=100){money-=100;maxSpeed+=.16;updateHUD();}
+ else alert('Need $100, rescue 2 people first!');};
+let camPos=new THREE.Vector3(0,13,-26);
 function animate(){
- requestAnimationFrame(animate);
- if(keys['w']||keys['arrowup'])vel=Math.min(vel+.015,speed);
- else if(keys['s']||keys['arrowdown'])vel=Math.max(vel-.015,-speed/2);
- else vel*=.985;
- if(keys['a']||keys['arrowleft'])angle+=.035*(vel>=0?1:-1);
- if(keys['d']||keys['arrowright'])angle-=.035*(vel>=0?1:-1);
+ requestAnimationFrame(animate);let t=Date.now()*.001;
+ // waves
+ let pos=waterGeo.attributes.position;
+ for(let i=0;i<pos.count;i++){pos.setZ(i,Math.sin(pos.getX(i)*.18+t*2)*.28+Math.cos(pos.getY(i)*.15+t*1.6)*.28);}
+ pos.needsUpdate=true;
+ // smooth driving
+ let targetSteer=(keys['a']||keys['arrowleft'])?1:(keys['d']||keys['arrowright'])?-1:0;
+ steer+=(targetSteer-steer)*.12;
+ if(keys['w']||keys['arrowup'])vel+=(maxSpeed-vel)*.025;
+ else if(keys['s']||keys['arrowdown'])vel+=(-maxSpeed*.45-vel)*.04;
+ else vel*=.992;
+ angle+=steer*.028*Math.min(1,Math.abs(vel)*2.2+.25)*(vel<0?-1:1);
  boat.rotation.y=angle;
- boat.position.x+=Math.sin(angle)*vel;
- boat.position.z+=Math.cos(angle)*vel;
- boat.position.x=Math.max(-240,Math.min(240,boat.position.x));
- boat.position.z=Math.max(-240,Math.min(240,boat.position.z));
- boat.position.y=Math.sin(Date.now()*.003)*.18;
- boat.rotation.z=Math.sin(Date.now()*.002)*.04;
- people.forEach(p=>{
-  p.position.y=Math.sin(Date.now()*.004+p.position.x)*.25;
-  p.rotation.y+=.02;
-  if(p.position.distanceTo(boat.position)<4.5){
-   money+=50;rescued++;updateHUD();spawnPerson(p);
-  }
- });
- camera.position.set(boat.position.x-Math.sin(angle)*22,15,boat.position.z-Math.cos(angle)*22);
- camera.lookAt(boat.position.x,2,boat.position.z);
+ boat.position.x+=Math.sin(angle)*vel;boat.position.z+=Math.cos(angle)*vel;
+ boat.position.x=Math.max(-245,Math.min(245,boat.position.x));
+ boat.position.z=Math.max(-245,Math.min(245,boat.position.z));
+ boat.position.y=Math.sin(t*2.2)*.16;boat.rotation.z=steer*Math.abs(vel)*.35+Math.sin(t*1.8)*.03;
+ boat.rotation.x=-vel*.12;
+ light.material.color.setHex(Math.floor(t*2)%2?0xffd23f:0xff3333);
+ // wake
+ if(Math.abs(vel)>.12&&++wakeTimer>3){wakeTimer=0;let w=wake.find(w=>w.life<=0);
+  if(w){w.life=1;w.m.position.set(boat.position.x-Math.sin(angle)*4.5,.08,boat.position.z-Math.cos(angle)*4.5);w.m.scale.set(1,1,1);}}
+ wake.forEach(w=>{if(w.life>0){w.life-=.018;w.m.material.opacity=w.life*.55;let s=1+(1-w.life)*3;w.m.scale.set(s,s,s);}});
+ // people + nearest arrow
+ let nearest=null,nearDist=9999;
+ people.forEach((p,i)=>{p.position.y=Math.sin(t*3+i)*.25;p.rotation.y+=.015;
+  p.children.forEach(c=>{if(c.name.startsWith('arm'))c.rotation.x=Math.sin(t*7+i)*.7;});
+  let d=p.position.distanceTo(boat.position);
+  if(d<nearDist){nearDist=d;nearest=p;}
+  if(d<4.5){money+=50;rescued++;updateHUD();spawnPerson(p);}});
+ if(nearest){let to=Math.atan2(nearest.position.x-boat.position.x,nearest.position.z-boat.position.z);
+  let diff=to-angle;arrowEl.style.transform='rotate('+(-diff*180/Math.PI)+'deg)';
+  distEl.textContent=Math.round(nearDist)+'m to nearest person';}
+ // smooth low camera
+ let want=new THREE.Vector3(boat.position.x-Math.sin(angle)*26,12.5,boat.position.z-Math.cos(angle)*26);
+ camPos.lerp(want,.06);camera.position.copy(camPos);
+ camera.lookAt(boat.position.x+Math.sin(angle)*10,2,boat.position.z+Math.cos(angle)*10);
  renderer.render(scene,camera);
 }
 animate();
