@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Rescue Boat</title>
+<style>
+body{margin:0;overflow:hidden;font-family:Arial;background:#87ceeb}
+#hud{position:fixed;top:10px;left:10px;background:rgba(0,0,0,.55);color:#fff;padding:10px 14px;border-radius:12px;font-weight:bold;z-index:2}
+button{position:fixed;z-index:2;border:0;border-radius:50%;width:70px;height:70px;font-size:28px;background:rgba(255,255,255,.8)}
+#up{right:85px;bottom:95px}#left{right:165px;bottom:20px}#right{right:15px;bottom:20px}#down{right:85px;bottom:15px}
+#upgrade{right:15px;top:10px;width:auto;height:auto;border-radius:12px;font-size:16px;padding:12px;font-weight:bold}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+<div id="hud">💰 $0 &nbsp; 🛟 Rescued: 0<br>Drive into people to rescue them!</div>
+<button id="upgrade">Upgrade Speed $100</button>
+<button id="up">⬆️</button><button id="left">⬅️</button><button id="right">➡️</button><button id="down">⬇️</button>
+<script>
+let scene=new THREE.Scene();scene.background=new THREE.Color(0x87ceeb);scene.fog=new THREE.Fog(0x87ceeb,60,180);
+let camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
+let renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);document.body.appendChild(renderer.domElement);
+scene.add(new THREE.AmbientLight(0xffffff,.8));
+let sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(30,50,20);scene.add(sun);
+let water=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshLambertMaterial({color:0x0077be}));
+water.rotation.x=-Math.PI/2;scene.add(water);
+// islands
+for(let i=0;i<14;i++){
+ let isl=new THREE.Group();
+ let sand=new THREE.Mesh(new THREE.CylinderGeometry(6,8,2,20),new THREE.MeshLambertMaterial({color:0xf2d38a}));isl.add(sand);
+ let tree=new THREE.Mesh(new THREE.ConeGeometry(2.5,7,8),new THREE.MeshLambertMaterial({color:0x228b22}));tree.position.y=5;isl.add(tree);
+ isl.position.set((Math.random()-.5)*260,0,(Math.random()-.5)*260);
+ if(isl.position.length()<25)isl.position.x+=40;
+ scene.add(isl);
+}
+// boat
+let boat=new THREE.Group();
+let hull=new THREE.Mesh(new THREE.BoxGeometry(3,1.2,7),new THREE.MeshLambertMaterial({color:0xff3333}));hull.position.y=.7;boat.add(hull);
+let nose=new THREE.Mesh(new THREE.ConeGeometry(1.5,3,4),new THREE.MeshLambertMaterial({color:0xff3333}));
+nose.rotation.x=Math.PI/2;nose.rotation.y=Math.PI/4;nose.position.set(0,.7,4.8);boat.add(nose);
+let cabin=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.6,2.4),new THREE.MeshLambertMaterial({color:0xffffff}));cabin.position.set(0,2,-.5);boat.add(cabin);
+let stripe=new THREE.Mesh(new THREE.BoxGeometry(3.1,.4,7.1),new THREE.MeshLambertMaterial({color:0xffffff}));stripe.position.y=1.25;boat.add(stripe);
+scene.add(boat);
+// people to rescue
+let people=[];
+function spawnPerson(p){
+ if(!p){
+  p=new THREE.Group();
+  let head=new THREE.Mesh(new THREE.SphereGeometry(.55,16,16),new THREE.MeshLambertMaterial({color:0xffcc99}));head.position.y=1;p.add(head);
+  let ring=new THREE.Mesh(new THREE.TorusGeometry(.9,.3,10,20),new THREE.MeshLambertMaterial({color:0xff8800}));
+  ring.rotation.x=Math.PI/2;ring.position.y=.35;p.add(ring);
+  scene.add(p);people.push(p);
+ }
+ p.position.set((Math.random()-.5)*220,0,(Math.random()-.5)*220);
+ if(p.position.length()<20)p.position.x+=35;
+}
+for(let i=0;i<8;i++)spawnPerson();
+// controls
+let keys={},money=0,rescued=0,speed=.45,angle=0,vel=0;
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function hold(id,key){
+ let el=document.getElementById(id);
+ el.ontouchstart=e=>{e.preventDefault();keys[key]=true};
+ el.ontouchend=()=>keys[key]=false;
+ el.onmousedown=()=>keys[key]=true;el.onmouseup=()=>keys[key]=false;
+}
+hold('up','w');hold('down','s');hold('left','a');hold('right','d');
+let hud=document.getElementById('hud');
+function updateHUD(){hud.innerHTML='💰 $'+money+' &nbsp; 🛟 Rescued: '+rescued+'<br>Drive into people to rescue them!';}
+document.getElementById('upgrade').onclick=()=>{
+ if(money>=100){money-=100;speed+=.18;updateHUD();alert('Speed upgraded! 🚤');}
+ else alert('You need $100. Rescue more people!');
+};
+function animate(){
+ requestAnimationFrame(animate);
+ if(keys['w']||keys['arrowup'])vel=Math.min(vel+.015,speed);
+ else if(keys['s']||keys['arrowdown'])vel=Math.max(vel-.015,-speed/2);
+ else vel*=.985;
+ if(keys['a']||keys['arrowleft'])angle+=.035*(vel>=0?1:-1);
+ if(keys['d']||keys['arrowright'])angle-=.035*(vel>=0?1:-1);
+ boat.rotation.y=angle;
+ boat.position.x+=Math.sin(angle)*vel;
+ boat.position.z+=Math.cos(angle)*vel;
+ boat.position.x=Math.max(-240,Math.min(240,boat.position.x));
+ boat.position.z=Math.max(-240,Math.min(240,boat.position.z));
+ boat.position.y=Math.sin(Date.now()*.003)*.18;
+ boat.rotation.z=Math.sin(Date.now()*.002)*.04;
+ people.forEach(p=>{
+  p.position.y=Math.sin(Date.now()*.004+p.position.x)*.25;
+  p.rotation.y+=.02;
+  if(p.position.distanceTo(boat.position)<4.5){
+   money+=50;rescued++;updateHUD();spawnPerson(p);
+  }
+ });
+ camera.position.set(boat.position.x-Math.sin(angle)*22,15,boat.position.z-Math.cos(angle)*22);
+ camera.lookAt(boat.position.x,2,boat.position.z);
+ renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script>
+</body>
+</html>
