@@ -1,133 +1,323 @@
 <!DOCTYPE html>
-<html>
-<head>
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>Rescue Boat</title>
+<html><head>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Biscay Rescue V1</title>
 <style>
-body{margin:0;overflow:hidden;font-family:Arial}
-#hud{position:fixed;top:10px;left:10px;background:rgba(0,30,60,.65);color:#fff;padding:10px 14px;border-radius:14px;font-weight:bold;z-index:2;line-height:1.5}
-#arrow{display:inline-block;font-size:22px}
-button{position:fixed;z-index:2;border:0;border-radius:50%;width:72px;height:72px;font-size:28px;background:rgba(255,255,255,.75);touch-action:none}
-#up{right:88px;bottom:100px}#left{right:170px;bottom:22px}#right{right:14px;bottom:22px}#down{right:88px;bottom:18px}
-#upgrade{right:12px;top:10px;width:auto;height:auto;border-radius:12px;font-size:15px;padding:12px;font-weight:bold;background:#ffd23f}
+*{box-sizing:border-box}body{margin:0;overflow:hidden;font-family:Arial;background:#6f9db8;color:#fff}
+#hud{position:fixed;top:10px;left:10px;z-index:5;background:rgba(4,32,52,.72);padding:10px 13px;border-radius:14px;font-weight:bold;line-height:1.45;font-size:14px}
+#mission{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:5;background:rgba(4,32,52,.78);padding:9px 14px;border-radius:20px;font-weight:bold;text-align:center;font-size:14px;max-width:92vw}
+#arrow{display:inline-block;font-size:20px}
+#board{position:fixed;inset:0;z-index:10;background:linear-gradient(rgba(3,25,43,.88),rgba(3,25,43,.75));display:flex;align-items:center;justify-content:center;padding:14px}
+.panel{background:#0b3556;border:2px solid #ffffff33;border-radius:20px;padding:18px;width:min(520px,96vw);max-height:94vh;overflow:auto;text-align:center;box-shadow:0 20px 60px #0008}
+.panel h1{margin:0;font-size:30px}.panel p{opacity:.9}
+.job{display:block;width:100%;text-align:left;margin:9px 0;padding:13px;border:0;border-radius:14px;background:#fff;color:#07304f;font-size:15px;font-weight:bold}
+.job small{display:block;font-weight:normal;margin-top:3px}
+.row{display:flex;gap:8px}.row button{flex:1;padding:11px;border:0;border-radius:12px;font-weight:bold;background:#ffd23f;color:#222}
+select{padding:9px;border-radius:10px;font-weight:bold}
+#joy{position:fixed;left:18px;bottom:22px;width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid #ffffff88;z-index:6;touch-action:none}
+#stick{position:absolute;left:39px;top:39px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.85)}
+#throttleWrap{position:fixed;right:20px;bottom:22px;z-index:6;background:rgba(4,32,52,.65);padding:12px 8px;border-radius:16px;text-align:center;font-size:11px;font-weight:bold}
+#throttle{writing-mode:vertical-lr;direction:rtl;height:150px;width:34px}
+#boardBtn{position:fixed;right:12px;top:10px;z-index:6;border:0;border-radius:12px;padding:11px 13px;background:#ffd23f;font-weight:bold}
+.bar{height:8px;background:#ffffff33;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:#35d07f}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-</head>
-<body>
-<div id="hud">💰 $0 &nbsp; 🛟 0<br><span id="arrow">⬆️</span> <span id="dist">Find someone!</span></div>
-<button id="upgrade">Upgrade $100</button>
-<button id="up">⬆️</button><button id="left">⬅️</button><button id="right">➡️</button><button id="down">⬇️</button>
+</head><body>
+<div id="hud"></div>
+<div id="mission"><span id="arrow">⬆️</span> <span id="obj">Pick a job</span></div>
+<button id="boardBtn">⚓ Port / Jobs</button>
+<div id="joy"><div id="stick"></div></div>
+<div id="throttleWrap">THROTTLE<input id="throttle" type="range" min="-40" max="100" value="0"></div>
+
+<div id="board"><div class="panel">
+<h1>🌊 BISCAY RESCUE</h1>
+<p><b>V1</b> • La Rochelle, Bay of Biscay<br>Earn <b>£20,000</b> to unlock the Channel station</p>
+<p id="bank"></p>
+<div id="jobs"></div>
+<div class="row">
+<button id="refuel">⛽ Refuel £150</button>
+<button id="repair">🔧 Repair £250</button>
+</div>
+<p>Graphics:
+<select id="quality"><option value="1">Low</option><option value="1.5" selected>Medium</option><option value="2">High</option></select></p>
+<p style="font-size:13px">Joystick steers • Throttle on right<br>PC: W/S throttle, A/D steer</p>
+<button class="job" id="closeBoard" style="text-align:center;background:#35d07f">▶ Keep driving</button>
+</div></div>
+
 <script>
-let scene=new THREE.Scene();scene.background=new THREE.Color(0x8fd8ff);scene.fog=new THREE.Fog(0x8fd8ff,70,190);
-let camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,600);
-let renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);document.body.appendChild(renderer.domElement);
-scene.add(new THREE.AmbientLight(0xffffff,.75));
-let sun=new THREE.DirectionalLight(0xfff2cc,.9);sun.position.set(40,60,25);scene.add(sun);
-function mat(c){return new THREE.MeshLambertMaterial({color:c})}
-// wavy water
-let waterGeo=new THREE.PlaneGeometry(520,520,60,60);
-let water=new THREE.Mesh(waterGeo,mat(0x0096d6));water.rotation.x=-Math.PI/2;scene.add(water);
+let money=+localStorage.getItem('biscayMoney')||500;
+let fuel=+localStorage.getItem('biscayFuel')||100;
+let hull=+localStorage.getItem('biscayHull')||100;
+function save(){localStorage.setItem('biscayMoney',money);localStorage.setItem('biscayFuel',fuel);localStorage.setItem('biscayHull',hull)}
+
+let scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9fc7dd);
+scene.fog=new THREE.Fog(0x9fc7dd,90,430);
+let camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,900);
+let renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xeaf6ff,0x1d4e63,1.05));
+let sun=new THREE.DirectionalLight(0xfff0cf,1.15);
+sun.position.set(70,100,40);sun.castShadow=true;scene.add(sun);
+function M(c){return new THREE.MeshPhongMaterial({color:c,shininess:35})}
+function box(w,h,d,c,x=0,y=0,z=0){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);m.castShadow=true;return m}
+function cyl(rt,rb,h,c,x=0,y=0,z=0,seg=18){let m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),M(c));m.position.set(x,y,z);m.castShadow=true;return m}
+
+// Biscay swell
+function waveH(x,z,t){return Math.sin(x*.035+t*1.25)*.85+Math.cos(z*.045+t*.95)*.85+Math.sin((x+z)*.018+t*.6)*.55}
+let waterGeo=new THREE.PlaneGeometry(760,760,72,72);
+let water=new THREE.Mesh(waterGeo,new THREE.MeshPhongMaterial({color:0x076b8f,shininess:180,flatShading:true,transparent:true,opacity:.96}));
+water.rotation.x=-Math.PI/2;scene.add(water);
+
 // clouds
-for(let i=0;i<18;i++){let c=new THREE.Group();
- for(let j=0;j<4;j++){let s=new THREE.Mesh(new THREE.SphereGeometry(3+Math.random()*3,12,12),mat(0xffffff));s.position.set(j*4-6,Math.random(),Math.random()*3);s.scale.y=.55;c.add(s);}
- c.position.set((Math.random()-.5)*320,38+Math.random()*18,(Math.random()-.5)*320);scene.add(c);}
-// islands with palms
-for(let i=0;i<16;i++){let isl=new THREE.Group();
- let sand=new THREE.Mesh(new THREE.CylinderGeometry(7,10,2.4,20),mat(0xf2d38a));isl.add(sand);
- let grass=new THREE.Mesh(new THREE.CylinderGeometry(5.5,7,1.2,20),mat(0x3cb54a));grass.position.y=1.2;isl.add(grass);
- for(let j=0;j<3;j++){let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,6,8),mat(0x8b5a2b));
-  trunk.position.set((Math.random()-.5)*6,4.5,(Math.random()-.5)*6);trunk.rotation.z=.25;isl.add(trunk);
-  let leaves=new THREE.Mesh(new THREE.ConeGeometry(2.6,1.6,8),mat(0x1e9e4a));leaves.position.copy(trunk.position);leaves.position.y+=3.4;leaves.position.x+=.7;isl.add(leaves);}
- isl.position.set((Math.random()-.5)*300,0,(Math.random()-.5)*300);
- if(isl.position.length()<35)isl.position.x+=55;
- scene.add(isl);}
-// boat
-let boat=new THREE.Group();
-let hull=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.3,7.5),mat(0xe63946));hull.position.y=.75;boat.add(hull);
-let nose=new THREE.Mesh(new THREE.CylinderGeometry(.01,1.6,3.4,4),mat(0xe63946));
-nose.rotation.x=Math.PI/2;nose.rotation.y=Math.PI/4;nose.scale.y=1;nose.position.set(0,.75,5.2);boat.add(nose);
-let deck=new THREE.Mesh(new THREE.BoxGeometry(2.9,.25,8.6),mat(0xffffff));deck.position.set(0,1.45,.6);boat.add(deck);
-let cabin=new THREE.Mesh(new THREE.BoxGeometry(2.3,1.7,2.6),mat(0xffffff));cabin.position.set(0,2.4,-.6);boat.add(cabin);
-let windows=new THREE.Mesh(new THREE.BoxGeometry(2.36,.8,2.2),mat(0x123a5c));windows.position.set(0,2.75,-.6);boat.add(windows);
-let roof=new THREE.Mesh(new THREE.BoxGeometry(2.6,.25,3),mat(0xe63946));roof.position.set(0,3.4,-.6);boat.add(roof);
-let mast=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,2.4,8),mat(0x333333));mast.position.set(0,4.5,-.6);boat.add(mast);
-let light=new THREE.Mesh(new THREE.SphereGeometry(.28,12,12),mat(0xffd23f));light.position.set(0,5.8,-.6);boat.add(light);
-[-1.25,1.25].forEach(x=>{let motor=new THREE.Mesh(new THREE.BoxGeometry(.8,1.3,.7),mat(0x222222));motor.position.set(x,.8,-4.1);boat.add(motor);});
-scene.add(boat);
-// wake foam
-let wake=[];
-for(let i=0;i<40;i++){let f=new THREE.Mesh(new THREE.CircleGeometry(.7,12),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0}));
- f.rotation.x=-Math.PI/2;f.position.y=.08;scene.add(f);wake.push({m:f,life:0});}
-let wakeTimer=0;
-// people
-let people=[];
-function spawnPerson(p){
- if(!p){p=new THREE.Group();
-  let head=new THREE.Mesh(new THREE.SphereGeometry(.55,16,16),mat(0xffcc99));head.position.y=1.15;p.add(head);
-  let hair=new THREE.Mesh(new THREE.SphereGeometry(.57,16,8,0,Math.PI*2,0,1.4),mat(0x5a3317));hair.position.y=1.22;p.add(hair);
-  let ring=new THREE.Mesh(new THREE.TorusGeometry(.95,.32,10,22),mat(0xff7b00));ring.rotation.x=Math.PI/2;ring.position.y=.4;p.add(ring);
-  [-1,1].forEach(s=>{let arm=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,1.3,8),mat(0xffcc99));
-   arm.position.set(s*.75,1.35,0);arm.rotation.z=s*-.7;arm.name='arm'+s;p.add(arm);});
-  scene.add(p);people.push(p);}
- p.position.set((Math.random()-.5)*230,0,(Math.random()-.5)*230);
- if(p.position.length()<25)p.position.x+=40;
+let clouds=[];
+for(let i=0;i<22;i++){let c=new THREE.Group();
+ for(let j=0;j<5;j++){let s=new THREE.Mesh(new THREE.SphereGeometry(4+Math.random()*5,14,10),M(0xffffff));s.position.set(j*6-12,Math.random()*2,Math.random()*5);s.scale.y=.45;c.add(s)}
+ c.position.set((Math.random()-.5)*560,55+Math.random()*35,(Math.random()-.5)*560);scene.add(c);clouds.push(c)}
+
+// port: La Rochelle style harbour
+let portPos=new THREE.Vector3(0,0,82);
+let port=new THREE.Group();port.position.copy(portPos);
+port.add(box(95,4,30,0x8a8f94,0,1,8));
+port.add(box(95,1,4,0x5d646b,0,3.4,-5));
+let buildingCols=[0xf4e3c1,0xffffff,0xe8b48c,0xd9e6ee,0xf2cf9f];
+for(let i=0;i<9;i++){let h=9+Math.random()*10;
+ port.add(box(8,h,8,buildingCols[i%5],-40+i*10,h/2+3,14));
+ let roof=new THREE.Mesh(new THREE.ConeGeometry(6,3.5,4),M(0x9c4a32));roof.position.set(-40+i*10,h+4.7,14);roof.rotation.y=Math.PI/4;port.add(roof)}
+// harbour towers
+[-24,24].forEach(x=>{port.add(cyl(3.2,4,24,0xd8cfbc,x,12,-2));let r=new THREE.Mesh(new THREE.ConeGeometry(4.2,6,14),M(0x40566b));r.position.set(x,27,-2);port.add(r)});
+scene.add(port);
+
+// islands: Ile de Re / Oleron vibes
+let islands=[[-150,-95,42],[135,-165,52],[-205,45,38],[190,25,34],[35,-265,46]];
+let colliders=[];
+islands.forEach(a=>{
+ let isl=new THREE.Group();isl.position.set(a[0],0,a[1]);
+ let land=new THREE.Mesh(new THREE.CylinderGeometry(a[2]*.72,a[2],9,9),new THREE.MeshPhongMaterial({color:0x6f8f5a,flatShading:true}));
+ land.position.y=2;isl.add(land);
+ let cliff=new THREE.Mesh(new THREE.CylinderGeometry(a[2]*.82,a[2]*.96,5,9),new THREE.MeshPhongMaterial({color:0x9a8d7a,flatShading:true}));
+ cliff.position.y=.5;isl.add(cliff);
+ for(let i=0;i<10;i++){let tr=cyl(.25,.4,5,0x6b4423,(Math.random()-.5)*a[2],8,(Math.random()-.5)*a[2]);
+  let top=new THREE.Mesh(new THREE.ConeGeometry(2.4,6,8),M(0x237a43));top.position.copy(tr.position);top.position.y+=5;isl.add(tr,top)}
+ isl.add(box(7,5,7,0xffffff,8,8,0));
+ scene.add(isl);colliders.push({x:a[0],z:a[1],r:a[2]*.82});
+});
+// lighthouse
+let lh=new THREE.Group();lh.position.set(-92,0,-150);
+for(let i=0;i<5;i++)lh.add(cyl(3.4-i*.18,3.7-i*.18,6,i%2?0xffffff:0xd62828,0,3+i*6,0));
+lh.add(cyl(2.4,2.4,3,0x222222,0,34,0));
+let lamp=new THREE.Mesh(new THREE.SphereGeometry(1.5,14,14),new THREE.MeshBasicMaterial({color:0xffe66d}));lamp.position.y=34;lh.add(lamp);
+scene.add(lh);colliders.push({x:-92,z:-150,r:8});
+
+// rocks + buoys
+for(let i=0;i<42;i++){
+ let x=(Math.random()-.5)*520,z=(Math.random()-.5)*520;
+ if(Math.hypot(x,z-70)<55)continue;
+ let r=new THREE.Mesh(new THREE.DodecahedronGeometry(2+Math.random()*4.5),new THREE.MeshPhongMaterial({color:0x59636b,flatShading:true}));
+ r.position.set(x,.5,z);r.rotation.set(Math.random(),Math.random(),Math.random());scene.add(r);
+ colliders.push({x,z,r:4.5});
 }
-for(let i=0;i<8;i++)spawnPerson();
-let keys={},money=0,rescued=0,maxSpeed=.55,angle=0,vel=0,steer=0;
+let buoys=[];
+for(let i=0;i<24;i++){let b=new THREE.Group();
+ b.add(cyl(.2,1.1,2.6,i%2?0xd62828:0x1faa59,0,1,0));
+ b.position.set((Math.random()-.5)*430,0,(Math.random()-.5)*430);scene.add(b);buoys.push(b)}
+
+// detailed RIB
+let boat=new THREE.Group();
+let tubeMat=M(0xf26d21);
+[-1.65,1.65].forEach(x=>{
+ let tube=new THREE.Mesh(new THREE.CylinderGeometry(.72,.72,8.4,16),tubeMat);
+ tube.rotation.x=Math.PI/2;tube.position.set(x,1,0);tube.castShadow=true;boat.add(tube)});
+let bowTube=new THREE.Mesh(new THREE.TorusGeometry(1.65,.72,14,22,Math.PI),tubeMat);
+bowTube.rotation.x=Math.PI/2;bowTube.rotation.z=0;bowTube.position.set(0,1,4.2);boat.add(bowTube);
+boat.add(box(2.7,.55,8.6,0x2b343b,0,.75,.2));
+boat.add(box(1.7,1.5,1.1,0xf4f4f4,0,1.75,1.3)); // console
+boat.add(box(1.74,.75,.16,0x123a5c,0,2.45,1.82)); // screen
+boat.add(box(1.9,.35,2.6,0x222222,0,1.35,-1.5)); // seats
+boat.add(box(1.9,.9,.35,0x222222,0,1.8,-2.8));
+boat.add(box(1.05,1.7,.75,0x151a1e,0,1.25,-4.75)); // outboard
+boat.add(box(1.1,.35,.8,0xd62828,0,2.15,-4.75));
+let arch=cyl(.09,.09,3.2,0xdddddd,-1.25,2.6,-.4);boat.add(arch);
+let arch2=cyl(.09,.09,3.2,0xdddddd,1.25,2.6,-.4);boat.add(arch2);
+boat.add(box(2.7,.18,.5,0xdddddd,0,4.25,-.4));
+let beacon=new THREE.Mesh(new THREE.SphereGeometry(.3,12,12),new THREE.MeshBasicMaterial({color:0xff3333}));
+beacon.position.set(0,4.6,-.4);boat.add(beacon);
+boat.position.set(0,0,48);scene.add(boat);
+
+// fishing boats
+let fishers=[];
+function fishingBoat(x,z,c){let g=new THREE.Group();
+ g.add(box(4,1.8,11,c,0,1,0));g.add(box(3,2.4,3.5,0xffffff,0,3,-1));
+ g.add(cyl(.12,.12,7,0x654321,0,5,2));g.position.set(x,0,z);g.rotation.y=Math.random()*6;scene.add(g);fishers.push(g)}
+fishingBoat(-55,-55,0x2563eb);fishingBoat(75,-85,0xdc2626);fishingBoat(-25,-190,0x059669);fishingBoat(120,45,0xf59e0b);
+
+// wake
+let wake=[];
+for(let i=0;i<46;i++){let f=new THREE.Mesh(new THREE.CircleGeometry(.8,12),
+ new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0}));
+ f.rotation.x=-Math.PI/2;scene.add(f);wake.push({m:f,life:0})}
+
+// mission targets
+let person=new THREE.Group();
+let head=new THREE.Mesh(new THREE.SphereGeometry(.55,16,16),M(0xffcc99));head.position.y=1.2;person.add(head);
+let ring=new THREE.Mesh(new THREE.TorusGeometry(1,.34,10,22),M(0xff7b00));ring.rotation.x=Math.PI/2;ring.position.y=.45;person.add(ring);
+person.visible=false;scene.add(person);
+let crate=box(2.2,2.2,2.2,0xb7791f,0,1,0);crate.visible=false;scene.add(crate);
+let sinking=new THREE.Group();
+sinking.add(box(4.5,2,12,0x31556e,0,.6,0));sinking.add(box(3.4,2.6,4,0xffffff,0,2.6,-1));
+sinking.visible=false;scene.add(sinking);
+let extraPeople=[];
+for(let i=0;i<3;i++){let p=person.clone();p.visible=false;scene.add(p);extraPeople.push(p)}
+
+let angle=Math.PI,vel=0,steer=0,keys={},crashCool=0;
+let job=null,stage=0,timer=0,collected=0;
+let targetPos=new THREE.Vector3(0,0,48);
+function randSea(){return new THREE.Vector3((Math.random()-.5)*330,0,-35-Math.random()*210)}
+function makeJobs(){
+ let jobs=[
+  {type:'rescue',title:'🛟 Quick Rescue',desc:'Pick up 1 person, bring them to port',pay:1800},
+  {type:'deliver',title:'📦 Island Delivery',desc:'Take supplies to an island',pay:1500},
+  {type:'cargo',title:'🧰 Recover Cargo',desc:'Find the floating crate, return it',pay:2000},
+  {type:'sinking',title:'🚨 LONG: Sinking Boat',desc:'Rescue 3 people before time runs out',pay:5000}
+ ];
+ document.getElementById('jobs').innerHTML='';
+ jobs.forEach(j=>{
+  let b=document.createElement('button');b.className='job';
+  b.innerHTML=j.title+' — £'+j.pay.toLocaleString()+'<small>'+j.desc+'</small>';
+  b.onclick=()=>startJob(j);document.getElementById('jobs').appendChild(b);
+ });
+ document.getElementById('bank').innerHTML='💰 £'+money.toLocaleString()+' / £20,000 &nbsp; ⛽ '+Math.round(fuel)+'% &nbsp; 🔧 '+Math.round(hull)+'%';
+}
+function hideTargets(){person.visible=crate.visible=sinking.visible=false;extraPeople.forEach(p=>p.visible=false)}
+function startJob(j){
+ job=j;stage=0;collected=0;timer=j.type=='sinking'?300:0;hideTargets();
+ if(j.type=='rescue'){targetPos=randSea();person.position.copy(targetPos);person.visible=true}
+ if(j.type=='cargo'){targetPos=randSea();crate.position.copy(targetPos);crate.visible=true}
+ if(j.type=='deliver'){let isl=islands[Math.floor(Math.random()*islands.length)];
+  targetPos=new THREE.Vector3(isl[0]+isl[2]+14,0,isl[1]);crate.position.copy(targetPos);crate.visible=true}
+ if(j.type=='sinking'){targetPos=randSea();sinking.position.copy(targetPos);sinking.visible=true;
+  extraPeople.forEach((p,i)=>{p.position.set(targetPos.x+Math.cos(i*2.1)*9,0,targetPos.z+Math.sin(i*2.1)*9);p.visible=true})}
+ document.getElementById('board').style.display='none';
+}
+function completeJob(){
+ money+=job.pay;save();
+ alert('Job complete! +£'+job.pay.toLocaleString()+'\nBalance: £'+money.toLocaleString()+(money>=20000?'\n🎉 CHANNEL STATION UNLOCKED!':''));
+ job=null;hideTargets();makeJobs();document.getElementById('board').style.display='flex';
+}
+makeJobs();
+document.getElementById('boardBtn').onclick=()=>{makeJobs();document.getElementById('board').style.display='flex'};
+document.getElementById('closeBoard').onclick=()=>document.getElementById('board').style.display='none';
+document.getElementById('refuel').onclick=()=>{if(money>=150){money-=150;fuel=100;save();makeJobs()}else alert('Not enough money')};
+document.getElementById('repair').onclick=()=>{if(money>=250){money-=250;hull=100;save();makeJobs()}else alert('Not enough money')};
+document.getElementById('quality').onchange=e=>renderer.setPixelRatio(Math.min(devicePixelRatio,+e.target.value));
+
+// controls
 addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-function hold(id,key){let el=document.getElementById(id);
- el.ontouchstart=e=>{e.preventDefault();keys[key]=true};el.ontouchend=()=>keys[key]=false;
- el.onmousedown=()=>keys[key]=true;el.onmouseup=()=>keys[key]=false;}
-hold('up','w');hold('down','s');hold('left','a');hold('right','d');
-let hud=document.getElementById('hud'),arrowEl=document.getElementById('arrow'),distEl=document.getElementById('dist');
-function updateHUD(){hud.firstChild.textContent='💰 $'+money+' \u00a0 🛟 '+rescued;}
-document.getElementById('upgrade').onclick=()=>{
- if(money>=100){money-=100;maxSpeed+=.16;updateHUD();}
- else alert('Need $100, rescue 2 people first!');};
-let camPos=new THREE.Vector3(0,13,-26);
-function animate(){
- requestAnimationFrame(animate);let t=Date.now()*.001;
- // waves
- let pos=waterGeo.attributes.position;
- for(let i=0;i<pos.count;i++){pos.setZ(i,Math.sin(pos.getX(i)*.18+t*2)*.28+Math.cos(pos.getY(i)*.15+t*1.6)*.28);}
- pos.needsUpdate=true;
- // smooth driving
- let targetSteer=(keys['a']||keys['arrowleft'])?1:(keys['d']||keys['arrowright'])?-1:0;
- steer+=(targetSteer-steer)*.12;
- if(keys['w']||keys['arrowup'])vel+=(maxSpeed-vel)*.025;
- else if(keys['s']||keys['arrowdown'])vel+=(-maxSpeed*.45-vel)*.04;
- else vel*=.992;
- angle+=steer*.028*Math.min(1,Math.abs(vel)*2.2+.25)*(vel<0?-1:1);
+let joy=document.getElementById('joy'),stick=document.getElementById('stick'),joyX=0,joyActive=false;
+function joyMove(e){let r=joy.getBoundingClientRect(),x=e.clientX-r.left-64,y=e.clientY-r.top-64;
+ let d=Math.min(42,Math.hypot(x,y)),a=Math.atan2(y,x);
+ x=Math.cos(a)*d;y=Math.sin(a)*d;joyX=x/42;
+ stick.style.left=(39+x)+'px';stick.style.top=(39+y)+'px'}
+joy.addEventListener('pointerdown',e=>{joyActive=true;joy.setPointerCapture(e.pointerId);joyMove(e)});
+joy.addEventListener('pointermove',e=>{if(joyActive)joyMove(e)});
+joy.addEventListener('pointerup',()=>{joyActive=false;joyX=0;stick.style.left='39px';stick.style.top='39px'});
+let throttle=document.getElementById('throttle');
+throttle.addEventListener('dblclick',()=>throttle.value=0);
+
+let camPos=new THREE.Vector3(0,14,78),last=performance.now(),wakeTimer=0;
+function animate(now){
+ requestAnimationFrame(animate);
+ let dt=Math.min(.05,(now-last)/1000);last=now;let t=now*.001;
+ // water
+ let p=waterGeo.attributes.position;
+ for(let i=0;i<p.count;i++)p.setZ(i,waveH(p.getX(i),-p.getY(i),t));
+ p.needsUpdate=true;waterGeo.computeVertexNormals();
+ clouds.forEach((c,i)=>{c.position.x+=dt*(1+i%3);if(c.position.x>320)c.position.x=-320});
+ buoys.forEach((b,i)=>{b.position.y=waveH(b.position.x,b.position.z,t);b.rotation.z=Math.sin(t*2+i)*.25});
+ fishers.forEach((f,i)=>{f.position.y=waveH(f.position.x,f.position.z,t)+.2;f.rotation.z=Math.sin(t+i)*.06});
+ lamp.material.color.setHex(Math.floor(t)%2?0xffe66d:0x776622);
+ beacon.material.color.setHex(Math.floor(t*2.5)%2?0xff2222:0x551111);
+
+ // driving
+ let keySteer=(keys.a||keys.arrowleft)?-1:(keys.d||keys.arrowright)?1:0;
+ let targetSteer=joyActive?joyX:keySteer;
+ steer+=(targetSteer-steer)*Math.min(1,dt*7);
+ if(keys.w||keys.arrowup)throttle.value=Math.min(100,+throttle.value+dt*90);
+ if(keys.s||keys.arrowdown)throttle.value=Math.max(-40,+throttle.value-dt*90);
+ let power=fuel>0?throttle.value/100:0;
+ let maxSpeed=.92*(hull<35?.55:1);
+ vel+=(power*maxSpeed-vel)*Math.min(1,dt*(power? .55:.35));
+ angle-=steer*dt*1.05*Math.min(1,Math.abs(vel)*1.8+.12)*(vel<0?-1:1);
+ boat.position.x+=Math.sin(angle)*vel*dt*38;
+ boat.position.z+=Math.cos(angle)*vel*dt*38;
+ boat.position.x=Math.max(-330,Math.min(330,boat.position.x));
+ boat.position.z=Math.max(-330,Math.min(330,boat.position.z));
+ if(Math.abs(vel)>.05)fuel=Math.max(0,fuel-dt*Math.abs(vel)*.55);
+ // collisions
+ crashCool-=dt;
+ colliders.forEach(c=>{let d=Math.hypot(boat.position.x-c.x,boat.position.z-c.z);
+  if(d<c.r+2.5){let push=(c.r+2.5-d)||1;
+   boat.position.x+=(boat.position.x-c.x)/(d||1)*push;
+   boat.position.z+=(boat.position.z-c.z)/(d||1)*push;
+   if(Math.abs(vel)>.28&&crashCool<=0){hull=Math.max(0,hull-9);crashCool=1.2;save()}
+   vel*=.45}});
+ boat.position.y=waveH(boat.position.x,boat.position.z,t)+.55;
  boat.rotation.y=angle;
- boat.position.x+=Math.sin(angle)*vel;boat.position.z+=Math.cos(angle)*vel;
- boat.position.x=Math.max(-245,Math.min(245,boat.position.x));
- boat.position.z=Math.max(-245,Math.min(245,boat.position.z));
- boat.position.y=Math.sin(t*2.2)*.16;boat.rotation.z=steer*Math.abs(vel)*.35+Math.sin(t*1.8)*.03;
- boat.rotation.x=-vel*.12;
- light.material.color.setHex(Math.floor(t*2)%2?0xffd23f:0xff3333);
- // wake
- if(Math.abs(vel)>.12&&++wakeTimer>3){wakeTimer=0;let w=wake.find(w=>w.life<=0);
-  if(w){w.life=1;w.m.position.set(boat.position.x-Math.sin(angle)*4.5,.08,boat.position.z-Math.cos(angle)*4.5);w.m.scale.set(1,1,1);}}
- wake.forEach(w=>{if(w.life>0){w.life-=.018;w.m.material.opacity=w.life*.55;let s=1+(1-w.life)*3;w.m.scale.set(s,s,s);}});
- // people + nearest arrow
- let nearest=null,nearDist=9999;
- people.forEach((p,i)=>{p.position.y=Math.sin(t*3+i)*.25;p.rotation.y+=.015;
-  p.children.forEach(c=>{if(c.name.startsWith('arm'))c.rotation.x=Math.sin(t*7+i)*.7;});
-  let d=p.position.distanceTo(boat.position);
-  if(d<nearDist){nearDist=d;nearest=p;}
-  if(d<4.5){money+=50;rescued++;updateHUD();spawnPerson(p);}});
- if(nearest){let to=Math.atan2(nearest.position.x-boat.position.x,nearest.position.z-boat.position.z);
-  let diff=to-angle;arrowEl.style.transform='rotate('+(-diff*180/Math.PI)+'deg)';
-  distEl.textContent=Math.round(nearDist)+'m to nearest person';}
- // smooth low camera
- let want=new THREE.Vector3(boat.position.x-Math.sin(angle)*26,12.5,boat.position.z-Math.cos(angle)*26);
- camPos.lerp(want,.06);camera.position.copy(camPos);
- camera.lookAt(boat.position.x+Math.sin(angle)*10,2,boat.position.z+Math.cos(angle)*10);
+ boat.rotation.z=-steer*Math.abs(vel)*.32+Math.sin(t*1.7)*.045;
+ boat.rotation.x=-vel*.13+Math.cos(t*1.35)*.04;
+
+ // wake + spray feel
+ if(Math.abs(vel)>.16&&(wakeTimer+=dt)>.07){wakeTimer=0;let w=wake.find(w=>w.life<=0);
+  if(w){w.life=1;w.m.position.set(boat.position.x-Math.sin(angle)*5,.25,boat.position.z-Math.cos(angle)*5)}}
+ wake.forEach(w=>{if(w.life>0){w.life-=dt*.75;w.m.material.opacity=w.life*.5;
+  let s=1+(1-w.life)*4;w.m.scale.set(s,s,s);w.m.position.y=waveH(w.m.position.x,w.m.position.z,t)+.25}});
+
+ // mission logic
+ let obj='Pick a job at port ⚓',goal=portPos;
+ if(job){
+  if(timer>0){timer-=dt;if(timer<=0){alert('Too late, the boat sank. Job failed.');job=null;hideTargets();makeJobs();document.getElementById('board').style.display='flex'}}
+  if(job&&stage==0){
+   goal=targetPos;
+   obj={rescue:'Rescue the person',deliver:'Deliver supplies to the island',cargo:'Recover the crate',sinking:'Rescue '+collected+'/3 people'}[job.type];
+   if(job.type=='sinking'){
+    sinking.position.y=waveH(sinking.position.x,sinking.position.z,t)-.8;
+    sinking.rotation.z=.32+Math.sin(t)*.05;
+    extraPeople.forEach(p=>{if(p.visible){p.position.y=waveH(p.position.x,p.position.z,t);
+     if(p.position.distanceTo(boat.position)<8){p.visible=false;collected++}}});
+    let next=extraPeople.find(p=>p.visible);if(next)goal=next.position;
+    if(collected>=3){stage=1;hideTargets()}
+   }else{
+    let objMesh=job.type=='rescue'?person:crate;
+    objMesh.position.y=waveH(objMesh.position.x,objMesh.position.z,t)+.3;
+    objMesh.rotation.y+=dt;
+    if(boat.position.distanceTo(targetPos)<10){
+     if(job.type=='deliver')completeJob();
+     else{stage=1;hideTargets()}
+    }
+   }
+  }
+  if(job&&stage==1){goal=portPos;obj='Return to port 🏥';
+   if(boat.position.distanceTo(portPos)<24)completeJob()}
+ }
+ let dist=Math.round(boat.position.distanceTo(goal));
+ let to=Math.atan2(goal.x-boat.position.x,goal.z-boat.position.z);
+ document.getElementById('arrow').style.transform='rotate('+(-(to-angle)*180/Math.PI)+'deg)';
+ document.getElementById('obj').textContent=obj+' • '+dist+'m'+(timer>0&&job?' • ⏱ '+Math.floor(timer/60)+':'+String(Math.floor(timer%60)).padStart(2,'0'):'');
+ document.getElementById('hud').innerHTML=
+  '💰 £'+money.toLocaleString()+' / £20k<br>🚤 '+Math.abs(Math.round(vel*34))+' knots'+
+  '<br>⛽ Fuel '+Math.round(fuel)+'%<div class="bar"><i style="width:'+fuel+'%"></i></div>'+
+  '🔧 Hull '+Math.round(hull)+'%<div class="bar"><i style="width:'+hull+'%;background:'+(hull<35?'#ff4444':'#35d07f')+'"></i></div>';
+
+ let want=new THREE.Vector3(boat.position.x-Math.sin(angle)*27,13.5,boat.position.z-Math.cos(angle)*27);
+ camPos.lerp(want,Math.min(1,dt*3.2));camera.position.copy(camPos);
+ camera.lookAt(boat.position.x+Math.sin(angle)*12,2.5,boat.position.z+Math.cos(angle)*12);
  renderer.render(scene,camera);
 }
-animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
-</script>
-</body>
-</html>
+requestAnimationFrame(animate);
+setInterval(save,4000);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
